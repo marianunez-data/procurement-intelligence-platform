@@ -30,4 +30,4 @@ purchasing pipeline, and management decisions (approval rules, sourcing mix, fin
 Model choice is a business decision: several models were statistically tied, and calibration, robustness, cost and explainability decided.
 The simplest model won for the backlog, and understanding the mechanism (simulation) beat black-box accuracy for demand and cash.
 
-**Links:** dashboard [procurement-intelligence-platform.streamlit.app](https://procurement-intelligence-platform.streamlit.app) | code [github.com/marianunez-data/procurement-intelligence-platform](https://github.com/marianunez-data/procurement-intelligence-platform) | notebooks [notebooks](https://github.com/marianunez-data/procurement-intelligence-platform/tree/main/notebooks)
+**Links:** dashboard [procurement-intelligence-p2p.streamlit.app](https://procurement-intelligence-p2p.streamlit.app) | code [github.com/marianunez-data/procurement-intelligence-platform](https://github.com/marianunez-data/procurement-intelligence-platform) | notebooks [notebooks](https://github.com/marianunez-data/procurement-intelligence-platform/tree/main/notebooks)

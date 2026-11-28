@@ -9,7 +9,7 @@ order will arrive, and simulates management decisions before they are taken. Man
 [![CI](https://github.com/marianunez-data/procurement-intelligence-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/marianunez-data/procurement-intelligence-platform/actions)
 ![Python](https://img.shields.io/badge/python-3.12-0d366b) ![dbt](https://img.shields.io/badge/dbt-DuckDB-0d366b) ![License](https://img.shields.io/badge/license-MIT-0d366b)
 
-**Live dashboard:** [procurement-intelligence-platform.streamlit.app](https://procurement-intelligence-platform.streamlit.app)  |  **dbt docs:** [marianunez-data.github.io/procurement-intelligence-platform](https://marianunez-data.github.io/procurement-intelligence-platform)
+**Live dashboard:** [procurement-intelligence-p2p.streamlit.app](https://procurement-intelligence-p2p.streamlit.app)  |  **dbt docs:** [marianunez-data.github.io/procurement-intelligence-platform](https://marianunez-data.github.io/procurement-intelligence-platform)
 
 ![Executive KPI Cockpit](docs/images/cockpit.png)
 
