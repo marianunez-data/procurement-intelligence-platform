@@ -1,0 +1,5 @@
+# Language statistics: count the source code, not the size of executed notebook outputs
+*.ipynb linguist-detectable=false
+*.sql linguist-detectable=true
+data/** linguist-generated=true
+reports/** linguist-generated=true
