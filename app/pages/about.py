@@ -24,8 +24,17 @@ behaves, including planted data-quality defects and five business shocks.
 
 #### Where to go next
 * **Notebooks 00 to 13**: the full laboratory with storytelling, from data generation to conclusions.
-* **README**: architecture, results and how to run everything locally.
+* **README**: architecture, results and how to run everything locally (links below).
 * **Executive KPI Cockpit**: start here for the business view.
 """)
-st.info("Portfolio project by Luis Tello. Source code, notebooks and documentation are available in the GitHub repository linked in the README.")
+REPO = "https://github.com/marianunez-data/procurement-intelligence-platform"
+st.markdown(f"""
+#### Author and links
+Portfolio project by **María Camila González Núñez**.
+
+* Source code and README: [{REPO.removeprefix("https://")}]({REPO})
+* Notebooks: [notebooks folder]({REPO}/tree/main/notebooks)
+* Warehouse documentation (dbt): [marianunez-data.github.io/procurement-intelligence-platform](https://marianunez-data.github.io/procurement-intelligence-platform)
+* LinkedIn: [marianunez-data](https://www.linkedin.com/in/marianunez-data)
+""")
 footer()

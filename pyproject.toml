@@ -9,7 +9,7 @@ description = "Procurement and supply-chain intelligence: forecasting, Monte Car
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-authors = [{ name = "Luis Tello" }]
+authors = [{ name = "María Camila González Núñez" }]
 
 [tool.setuptools.packages.find]
 where = ["src"]

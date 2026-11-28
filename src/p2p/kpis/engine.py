@@ -77,7 +77,11 @@ def compute(start: str, end: str, filters: Filters | None = None) -> pd.DataFram
         where true {w}
     """, [start, end] * 14 + [end] * 13 + [start, end] + p)
     cash = query(f"""
-        select sum(l.amount_usd) as K18 from marts.fct_payment l
+        with l as (
+            select p.amount_usd, p.paid_on, p.business_unit, p.supplier_origin, s.section_name
+            from marts.fct_payment p left join marts.dim_section s using (section_id)
+        )
+        select sum(l.amount_usd) as K18 from l
         where l.paid_on between ?::date and ?::date {w}
     """, [start, end] + p)
     wf, wp = Filters(f.business_units, f.sections).where("w")  # supplier origin does not apply to work orders

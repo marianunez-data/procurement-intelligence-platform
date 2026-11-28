@@ -83,7 +83,7 @@ if not (flt.business_units or flt.sections or flt.origins):
     fc = pf[pf.metric == "open_lines"]
     hist = tot.reset_index().rename(columns={"week_start": "ds", "open_lines": "y"})
     hist = hist[hist.ds >= "2025-01-01"]
-    plot(fan_chart(hist, fc, "Open lines: actual and simulated", "Open lines"))
+    plot(fan_chart(hist, fc, "", "Open lines"))
     st.caption(f"Expected open lines in 12 weeks: {fc.yhat.iloc[-1]:,.0f} (80% range {fc['q0.1'].iloc[-1]:,.0f} to {fc['q0.9'].iloc[-1]:,.0f}).")
 
 section("Action list: highest risk of exceeding 150 days")

@@ -30,7 +30,7 @@ insight(f"Finance should plan about <b>USD {fc.yhat.head(4).sum() / 1e6:,.2f} mi
         "which orders are about to be delivered and which downpayments are due; it was the most accurate cash model on 2025 (13% error).")
 
 section("Weekly cash out: history and 12-week forecast")
-plot(fan_chart(weekly[weekly.ds >= "2024-07-01"], fc, "Weekly cash out (USD)", "USD"))
+plot(fan_chart(weekly[weekly.ds >= "2024-07-01"], fc, "", "USD"))
 
 c1, c2 = st.columns(2)
 with c1:
@@ -59,7 +59,12 @@ with c2:
 
 section("Cash by payment type and origin, last 12 months")
 last = cash[cash.ds >= "2025-01-01"].groupby(["payment_type", "supplier_origin"]).amount.sum().unstack(fill_value=0) / 1e6
-st.dataframe(last.round(2).rename(columns=lambda c: f"{c} (USD M)"), width="stretch")
+last.index = [{"DOWNPAYMENT": "Downpayments", "FINAL": "Final payments"}.get(i, str(i).title()) for i in last.index]
+last.index.name = "Payment type"
+last["Total"] = last.sum(axis=1)
+last.loc["Total"] = last.sum()
+st.dataframe(last.rename(columns=lambda c: f"{c} (USD M)"), width="stretch",
+             column_config={c: st.column_config.NumberColumn(format="%.2f") for c in [f"{x} (USD M)" for x in last.columns]})
 
 explain(
     "Cash out is the sum of downpayments (paid before the supplier starts) and final payments (due after goods receipt according to "

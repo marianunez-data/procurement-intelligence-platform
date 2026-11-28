@@ -17,18 +17,22 @@ PRESETS = {
     "Demand surge": {"demand": 20},
     "Improvement programme": {"approval_time": 50, "downpayment_time": 50, "buyer_speed": 80},
 }
-preset = st.selectbox("Start from a preset scenario", list(PRESETS))
+preset = st.selectbox("Start from a preset scenario", list(PRESETS),
+                      help="A preset fills in the levers below. Adjust any lever, then press Run simulation.")
 p = PRESETS[preset]
-c = st.columns(4)
-approval = c[0].slider("PO approval time (% of today)", 25, 200, p.get("approval_time", 100), 5)
-dp = c[1].slider("Downpayment processing time (% of today)", 25, 200, p.get("downpayment_time", 100), 5)
-buyer = c[2].slider("RFQ and quotation time (% of today)", 50, 150, p.get("buyer_speed", 100), 5)
-foreign_lt = c[3].slider("Foreign supplier lead time (% of today)", 70, 150, 100, 5)
-c = st.columns(4)
-local = c[0].slider("Local sourcing share (change in points)", -20, 30, p.get("local_share", 0), 1)
-demand = c[1].slider("Requisition volume (change in %)", -30, 50, p.get("demand", 0), 5)
-fx_days = c[2].slider("Extra days on foreign downpayments (FX stress)", 0, 45, p.get("fx_days", 0), 1)
-sims = c[3].select_slider("Simulations", options=[200, 500, 1000], value=500)
+# The levers sit in a form: the simulation runs once when the user presses the button, not on every slider movement.
+with st.form(f"levers_{preset}", border=True):
+    c = st.columns(4)
+    approval = c[0].slider("PO approval time (% of today)", 25, 200, p.get("approval_time", 100), 5)
+    dp = c[1].slider("Downpayment processing time (% of today)", 25, 200, p.get("downpayment_time", 100), 5)
+    buyer = c[2].slider("RFQ and quotation time (% of today)", 50, 150, p.get("buyer_speed", 100), 5)
+    foreign_lt = c[3].slider("Foreign supplier lead time (% of today)", 70, 150, 100, 5)
+    c = st.columns(4)
+    local = c[0].slider("Local sourcing share (change in points)", -20, 30, p.get("local_share", 0), 1)
+    demand = c[1].slider("Requisition volume (change in %)", -30, 50, p.get("demand", 0), 5)
+    fx_days = c[2].slider("Extra days on foreign downpayments (FX stress)", 0, 45, p.get("fx_days", 0), 1)
+    sims = c[3].select_slider("Simulations", options=[200, 500, 1000], value=500)
+    st.form_submit_button("Run simulation", type="primary")
 
 sc = Scenario("Scenario", buyer_speed=buyer / 100, approval_time=approval / 100, downpayment_time=dp / 100, foreign_lead_time=foreign_lt / 100,
               local_share_change=local / 100, demand_change=demand / 100, extra_downpayment_days_foreign=fx_days)
@@ -83,7 +87,7 @@ for lbl, r, col in [("Baseline", b, BRAND["muted"]), ("Scenario", s, SERIES[0])]
 fig.update_layout(height=360, yaxis_title="Open lines")
 plot(fig)
 
-c1, c2 = st.columns([1, 1.25])
+c1, c2 = st.container(), st.container()
 with c1:
     section("Weekly cash out")
     fig = go.Figure()
@@ -95,9 +99,10 @@ with c2:
     section("Reference: scenarios analysed in the study")
     ref = artifact("scenario_results")[["scenario", "backlog change vs baseline", "cash change vs baseline (USD M)"]]
     st.dataframe(ref.iloc[1:].rename(columns={"scenario": "Scenario", "backlog change vs baseline": "Backlog (lines)",
-                                              "cash change vs baseline (USD M)": "Cash (USD M)"}).round(1), hide_index=True, width="stretch",
-                 column_config={"Scenario": st.column_config.TextColumn(width="large"), "Backlog (lines)": st.column_config.NumberColumn(width="small", format="%+.0f"),
-                                "Cash (USD M)": st.column_config.NumberColumn(width="small", format="%+.2f")})
+                                              "cash change vs baseline (USD M)": "Cash (USD M)"}), hide_index=True, width="stretch",
+                 column_config={"Scenario": st.column_config.TextColumn(width="large"),
+                                "Backlog (lines)": st.column_config.NumberColumn(format="%+.0f", help="Change in open lines after 12 weeks"),
+                                "Cash (USD M)": st.column_config.NumberColumn(format="%+.2f", help="Change in cash out over 12 weeks")})
 
 explain(
     "Sliders change how long each process stage takes, the share of new demand placed with local suppliers, the volume of requisitions "
