@@ -1,0 +1,10 @@
+.venv
+.git
+data/raw
+data/ground_truth
+data/warehouse
+warehouse/target
+notebooks
+reports
+tests
+**/__pycache__
