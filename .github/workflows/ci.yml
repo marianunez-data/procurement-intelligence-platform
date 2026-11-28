@@ -24,5 +24,36 @@ jobs:
         run: python -m p2p.generator.export
       - name: Build and test the warehouse (dbt)
         run: cd warehouse && dbt build --profiles-dir .
-      - name: Data, warehouse, metrics, simulation and guardrail tests
-        run: python -m pytest -q tests/test_generator.py tests/test_warehouse.py tests/test_metrics.py tests/test_montecarlo.py tests/test_guardrails.py
+      - name: Unit, data and app tests
+        run: python -m pytest -q
+      - name: Evaluate the AI agent (offline mode)
+        run: python evals/run_evals.py
+
+  dbt-docs:
+    needs: build-test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      PYTHONPATH: src
+      P2P_RAW_DIR: ${{ github.workspace }}/data/raw
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-ci.txt && pip install -e .
+      - run: python -m p2p.generator.export
+      - run: cd warehouse && dbt build --profiles-dir . && dbt docs generate --profiles-dir . --static
+      - run: mkdir -p site && cp warehouse/target/static_index.html site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

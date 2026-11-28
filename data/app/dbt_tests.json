@@ -1,0 +1,215 @@
+{
+ "generated_at": "2026-11-24T16:25:32.766455Z",
+ "tests": [
+  {
+   "name": "not_null_dim_date_date_day",
+   "status": "pass",
+   "seconds": 0.042
+  },
+  {
+   "name": "unique_dim_date_date_day",
+   "status": "pass",
+   "seconds": 0.029
+  },
+  {
+   "name": "accepted_values_stg_goods_receipts_movement_type__101__122",
+   "status": "pass",
+   "seconds": 0.056
+  },
+  {
+   "name": "not_null_stg_goods_receipts_material_document",
+   "status": "pass",
+   "seconds": 0.046
+  },
+  {
+   "name": "unique_stg_goods_receipts_material_document",
+   "status": "pass",
+   "seconds": 0.066
+  },
+  {
+   "name": "not_null_stg_purchase_orders_po_line_key",
+   "status": "pass",
+   "seconds": 0.058
+  },
+  {
+   "name": "unique_stg_purchase_orders_po_line_key",
+   "status": "pass",
+   "seconds": 0.063
+  },
+  {
+   "name": "not_null_stg_suppliers_supplier_id",
+   "status": "pass",
+   "seconds": 0.023
+  },
+  {
+   "name": "unique_stg_suppliers_supplier_id",
+   "status": "pass",
+   "seconds": 0.03
+  },
+  {
+   "name": "not_null_int_po_approvals_po_number",
+   "status": "pass",
+   "seconds": 0.017
+  },
+  {
+   "name": "unique_int_po_approvals_po_number",
+   "status": "pass",
+   "seconds": 0.016
+  },
+  {
+   "name": "not_null_dim_section_section_id",
+   "status": "pass",
+   "seconds": 0.021
+  },
+  {
+   "name": "unique_dim_section_section_id",
+   "status": "pass",
+   "seconds": 0.017
+  },
+  {
+   "name": "not_null_int_po_line_receipts_po_line_key",
+   "status": "pass",
+   "seconds": 0.013
+  },
+  {
+   "name": "unique_int_po_line_receipts_po_line_key",
+   "status": "pass",
+   "seconds": 0.019
+  },
+  {
+   "name": "accepted_values_stg_purchase_requisitions_reason_code__CM__PM__RESTOCK__PROJECT",
+   "status": "pass",
+   "seconds": 0.075
+  },
+  {
+   "name": "assert_no_unmapped_sections",
+   "status": "pass",
+   "seconds": 0.088
+  },
+  {
+   "name": "not_null_stg_purchase_requisitions_pr_line_key",
+   "status": "pass",
+   "seconds": 0.069
+  },
+  {
+   "name": "not_null_stg_purchase_requisitions_section_id",
+   "status": "pass",
+   "seconds": 0.087
+  },
+  {
+   "name": "relationships_stg_purchase_requisitions_section_id__section_id__ref_stg_sections_",
+   "status": "pass",
+   "seconds": 0.088
+  },
+  {
+   "name": "unique_stg_purchase_requisitions_pr_line_key",
+   "status": "pass",
+   "seconds": 0.144
+  },
+  {
+   "name": "accepted_values_int_requisition_lifecycle_lifecycle_status__Not_Edited__RFQ_Created__Awaiting_Approval__Awaiting_Downpayment__Awaiting_Delivery__Received__Cancelled",
+   "status": "pass",
+   "seconds": 0.023
+  },
+  {
+   "name": "accepted_values_int_requisition_lifecycle_supplier_origin__Local__Foreign__Unknown__Not_Sourced",
+   "status": "pass",
+   "seconds": 0.024
+  },
+  {
+   "name": "not_null_int_requisition_lifecycle_pr_line_key",
+   "status": "pass",
+   "seconds": 0.019
+  },
+  {
+   "name": "unique_int_requisition_lifecycle_pr_line_key",
+   "status": "pass",
+   "seconds": 0.021
+  },
+  {
+   "name": "not_null_dim_supplier_supplier_id",
+   "status": "pass",
+   "seconds": 0.022
+  },
+  {
+   "name": "unique_dim_supplier_supplier_id",
+   "status": "pass",
+   "seconds": 0.022
+  },
+  {
+   "name": "assert_timeline_is_ordered",
+   "status": "pass",
+   "seconds": 0.021
+  },
+  {
+   "name": "not_null_fct_requisition_line_line_value_usd",
+   "status": "pass",
+   "seconds": 0.024
+  },
+  {
+   "name": "not_null_fct_requisition_line_pr_line_key",
+   "status": "pass",
+   "seconds": 0.027
+  },
+  {
+   "name": "relationships_fct_requisition_line_section_id__section_id__ref_dim_section_",
+   "status": "pass",
+   "seconds": 0.03
+  },
+  {
+   "name": "unique_fct_requisition_line_pr_line_key",
+   "status": "pass",
+   "seconds": 0.021
+  },
+  {
+   "name": "assert_backlog_balances",
+   "status": "pass",
+   "seconds": 0.016
+  },
+  {
+   "name": "not_null_fct_payment_payment_id",
+   "status": "pass",
+   "seconds": 0.017
+  },
+  {
+   "name": "dbt_utils_unique_combination_fct_backlog_weekly_week_start__section_id__supplier_origin",
+   "status": "pass",
+   "seconds": 0.025
+  },
+  {
+   "name": "not_null_fct_work_order_work_order_id",
+   "status": "pass",
+   "seconds": 0.022
+  },
+  {
+   "name": "unique_fct_payment_payment_id",
+   "status": "pass",
+   "seconds": 0.027
+  },
+  {
+   "name": "unique_fct_work_order_work_order_id",
+   "status": "pass",
+   "seconds": 0.014
+  },
+  {
+   "name": "accepted_values_kpi_monthly_company_status__On_target__At_risk__Off_target__Monitor",
+   "status": "pass",
+   "seconds": 0.015
+  },
+  {
+   "name": "assert_ratio_kpis_between_0_and_1",
+   "status": "pass",
+   "seconds": 0.014
+  },
+  {
+   "name": "dbt_utils_unique_combination_kpi_monthly_company_month_start__kpi_id",
+   "status": "pass",
+   "seconds": 0.015
+  },
+  {
+   "name": "dbt_utils_unique_combination_fct_weekly_section_week_start__section_id",
+   "status": "pass",
+   "seconds": 0.017
+  }
+ ]
+}
