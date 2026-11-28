@@ -1,25 +1,242 @@
 version: 2
 models:
-  - name: int_requisition_lifecycle
-    description: >
-      One row per requisition line with every stage date, stage durations, the derived lifecycle
-      status and data-quality flags. Status is derived from the documents, never from the SAP status field.
-    columns:
-      - name: pr_line_key
-        data_tests: [unique, not_null]
-      - name: lifecycle_status
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: ['Not Edited', 'RFQ Created', 'Awaiting Approval', 'Awaiting Downpayment', 'Awaiting Delivery', 'Received', 'Cancelled']
-      - name: supplier_origin
-        data_tests:
-          - accepted_values: {arguments: {values: ['Local', 'Foreign', 'Unknown', 'Not Sourced']}}
-  - name: int_po_line_receipts
-    columns:
-      - name: po_line_key
-        data_tests: [unique, not_null]
-  - name: int_po_approvals
-    columns:
-      - name: po_number
-        data_tests: [unique, not_null]
+- name: int_requisition_lifecycle
+  description: One row per requisition line with every stage date, stage durations, the derived lifecycle status and data-quality flags. The status
+    is derived from the documents, never from the SAP status field, which the audit showed to be unreliable.
+  columns:
+  - name: pr_line_key
+    description: 'Requisition line key: PR number and item, for example 1000117081-10.'
+    data_tests:
+    - unique
+    - not_null
+  - name: pr_number
+    description: Purchase requisition number.
+  - name: pr_item
+    description: Item number within the purchase requisition.
+  - name: section_id
+    description: Maintenance section that raised the requirement (for example SEC04 Light Vehicles).
+  - name: material_id
+    description: Material (spare part) number.
+  - name: category
+    description: Material category, for example Bearings and Seals or Hydraulics.
+  - name: short_text
+    description: Material short text as it appears on the requisition.
+  - name: reason_code
+    description: 'Why the part was requested: CM corrective maintenance, PM planned maintenance, RESTOCK (MRP run) or PROJECT.'
+  - name: is_critical
+    description: True when the part is critical for equipment availability.
+  - name: work_order_id
+    description: Maintenance work order that created the requirement.
+  - name: equipment_id
+    description: Equipment unit the part is for.
+  - name: purchasing_group_id
+    description: Buying team responsible for the line.
+  - name: po_number
+    description: Purchase order number.
+  - name: po_item
+    description: Item number within the purchase order.
+  - name: po_line_key
+    description: 'Purchase-order line key: PO number and item.'
+  - name: supplier_id
+    description: Supplier number.
+  - name: supplier_origin
+    description: Local or Foreign supplier; Not Sourced when the line has no purchase order yet, Unknown when the PO has no supplier.
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - Local
+          - Foreign
+          - Unknown
+          - Not Sourced
+  - name: quantity
+    description: Ordered or requested quantity.
+  - name: estimated_price_usd
+    description: Unit price estimated by the requester, in USD.
+  - name: estimated_value_usd
+    description: Estimated line value (quantity times estimated price), in USD.
+  - name: po_value_usd
+    description: Purchase-order line value, in USD (repaired with the estimate when SAP shows a zero price).
+  - name: pr_created_on
+    description: Date the requisition was created.
+  - name: pr_released_on
+    description: Date the requisition was released for purchasing.
+  - name: rfq_created_on
+    description: Date the first request for quotation was issued.
+  - name: po_created_on
+    description: Date the purchase order was created (repaired when SAP shows a date before the requisition).
+  - name: approval_level
+    description: 'Approval authority required by the PO value: HOD (head of department) or MD (managing director).'
+  - name: approval_submitted_on
+    description: Date the PO was submitted for approval.
+  - name: first_decision_on
+    description: Date of the first approval decision.
+  - name: first_decision
+    description: Decision taken in the first approval cycle.
+  - name: was_rejected
+    description: True when the PO was rejected at least once before approval.
+  - name: approval_cycles
+    description: Number of approval rounds the PO needed.
+  - name: po_approved_on
+    description: Date the PO received its final approval.
+  - name: dp_required
+    description: True when this PO needs a downpayment.
+  - name: dp_paid_on
+    description: Date the downpayment was paid.
+  - name: promised_date
+    description: 'Delivery date promised by the supplier: PO approval plus the quoted lead time.'
+  - name: quoted_lead_time_days
+    description: Lead time quoted by the supplier, in days.
+  - name: first_delivery_on
+    description: Date of the first physical delivery.
+  - name: delivered_on
+    description: Date the full quantity was physically delivered.
+  - name: gr_posted_on
+    description: Date the goods receipt was posted in SAP; closes the line.
+  - name: net_received_qty
+    description: Quantity received net of returns to supplier.
+  - name: n_receipts
+    description: Number of goods receipts for the line (more than one means a split delivery).
+  - name: had_inspection_return
+    description: True when part of the delivery was returned after inspection.
+  - name: final_paid_on
+    description: Date the final payment was made.
+  - name: cancelled_on
+    description: Date the requisition line was cancelled.
+  - name: sap_processing_status
+    description: 'Processing status as recorded in SAP. Kept for traceability only: the audit showed it is unreliable, so lifecycle_status is
+      used instead.'
+  - name: dq_unmapped_section
+    description: 'Data quality: the section text could not be mapped to a governed section.'
+  - name: dq_missing_supplier
+    description: 'Data quality: the PO has no supplier; the line is kept and reported with origin Unknown.'
+  - name: dq_zero_price
+    description: 'Data quality: SAP shows a zero price; the requisition estimate is used instead.'
+  - name: dq_po_date_corrected
+    description: 'Data quality: the PO date was before the requisition date and was replaced by the approval submission date.'
+  - name: dq_over_delivery
+    description: 'Data quality: more was received than ordered; the line counts as fully received and is flagged.'
+  - name: dq_future_posting_date
+    description: 'Data quality: the posting date was a keying error in the future; the physical delivery date is used.'
+  - name: lifecycle_status
+    description: 'Status derived from the documents: Not Edited, RFQ Created, Awaiting Approval, Awaiting Downpayment, Awaiting Delivery, Received
+      or Cancelled.'
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - Not Edited
+          - RFQ Created
+          - Awaiting Approval
+          - Awaiting Downpayment
+          - Awaiting Delivery
+          - Received
+          - Cancelled
+  - name: is_open
+    description: True while the line is neither received nor cancelled.
+  - name: closed_on
+    description: 'Date the line left the backlog: goods receipt or cancellation.'
+  - name: age_days
+    description: Days from requisition creation to closure, or to the extraction date (31 Dec 2025) for open lines.
+  - name: line_value_usd
+    description: 'Best available value of the line: PO value when a PO exists, otherwise the requisition estimate.'
+  - name: release_days
+    description: Days from requisition creation to release.
+  - name: rfq_wait_days
+    description: Days from release to the first request for quotation.
+  - name: quotation_days
+    description: Days from the request for quotation to PO creation.
+  - name: approval_days
+    description: Days from approval submission to final approval.
+  - name: downpayment_days
+    description: Days from PO approval to downpayment.
+  - name: po_to_delivery_days
+    description: 'Supplier lead time: days from PO approval to physical delivery.'
+  - name: gr_posting_lag_days
+    description: Days from physical delivery to goods-receipt posting.
+  - name: pr_to_receipt_days
+    description: 'End-to-end cycle time: days from requisition creation to goods receipt.'
+  - name: is_on_time
+    description: True when delivered on or before the promised date (empty until delivered).
+  - name: is_otif
+    description: 'On time in full: delivered on time, in a single receipt and with no inspection return (empty until delivered).'
+  - name: dq_status_mismatch
+    description: 'Data quality: SAP says Not Edited although a purchase order exists.'
+- name: int_po_line_receipts
+  description: 'Goods receipts rolled up to one row per PO line: first and last delivery, net received quantity, split deliveries, inspection
+    returns and over-delivery flags.'
+  columns:
+  - name: po_line_key
+    description: 'Purchase-order line key: PO number and item.'
+    data_tests:
+    - unique
+    - not_null
+  - name: first_delivery_on
+    description: Date of the first physical delivery.
+  - name: last_delivery_on
+    description: Date of the last physical delivery.
+  - name: last_receipt_posted_on
+    description: Posting date of the last goods receipt.
+  - name: net_received_qty
+    description: Quantity received net of returns to supplier.
+  - name: ordered_qty
+    description: Quantity ordered on the PO line.
+  - name: is_fully_received
+    description: True when the net received quantity covers the ordered quantity.
+  - name: n_receipts
+    description: Number of goods receipts for the line (more than one means a split delivery).
+  - name: had_inspection_return
+    description: True when part of the delivery was returned after inspection.
+  - name: dq_over_delivery
+    description: 'Data quality: more was received than ordered; the line counts as fully received and is flagged.'
+  - name: dq_future_posting_date
+    description: 'Data quality: the posting date was a keying error in the future; the physical delivery date is used.'
+- name: int_po_approvals
+  description: 'Approval history rolled up to one row per PO: level, submission, first decision, final approval and number of cycles.'
+  columns:
+  - name: po_number
+    description: Purchase order number.
+    data_tests:
+    - unique
+    - not_null
+  - name: approval_level
+    description: 'Approval authority required by the PO value: HOD (head of department) or MD (managing director).'
+  - name: approval_submitted_on
+    description: Date the PO was submitted for approval.
+  - name: first_decision_on
+    description: Date of the first approval decision.
+  - name: first_decision
+    description: Decision taken in the first approval cycle.
+  - name: po_approved_on
+    description: Date the PO received its final approval.
+  - name: was_rejected
+    description: True when the PO was rejected at least once before approval.
+  - name: approval_cycles
+    description: Number of approval rounds the PO needed.
+- name: int_po_payments
+  description: 'Payments rolled up to one row per PO line: downpayment date and amount, final payment date and amount.'
+  columns:
+  - name: po_line_key
+    description: 'Purchase-order line key: PO number and item.'
+  - name: po_number
+    description: Purchase order number.
+  - name: dp_paid_on
+    description: Date the downpayment was paid.
+  - name: dp_amount_usd
+    description: Downpayment amount, in USD.
+  - name: final_paid_on
+    description: Date the final payment was made.
+  - name: final_amount_usd
+    description: Final payment amount, in USD.
+- name: int_status_events
+  description: 'Event log in long format: one row per requisition line and process step with its date. Used for process mining and gaps-and-islands
+    analysis.'
+  columns:
+  - name: pr_line_key
+    description: 'Requisition line key: PR number and item, for example 1000117081-10.'
+  - name: event_name
+    description: Process step, from PR Created to Final Payment or Cancelled.
+  - name: event_order
+    description: Position of the step in the standard process (1 = PR Created).
+  - name: event_date
+    description: Date of the process event.
