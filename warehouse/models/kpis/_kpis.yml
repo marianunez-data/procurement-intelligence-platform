@@ -1,10 +1,40 @@
 version: 2
 models:
-  - name: kpi_monthly_company
-    description: Governed monthly KPI table. One row per month and KPI with value, target and status.
-    columns:
-      - name: status
-        data_tests:
-          - accepted_values: {arguments: {values: ['On target', 'At risk', 'Off target', 'Monitor']}}
+- name: kpi_monthly_company
+  description: 'Governed KPI table: one row per month and KPI with value, target, threshold and status. Definitions and targets come from the
+    kpi_catalog seed, so a target changes in one place.'
+  columns:
+  - name: month_start
+    description: First day of the month.
+  - name: kpi_id
+    description: KPI code, K01 to K22, as defined in the kpi_catalog seed.
+  - name: kpi_name
+    description: KPI name.
+  - name: area
+    description: 'KPI area: North Star, Backlog, Cycle time and suppliers, or Process, finance and operations.'
+  - name: unit
+    description: 'Unit of the KPI value: days, %, lines, USD or ratio.'
+  - name: direction
+    description: Whether a lower or a higher value is better.
+  - name: target
+    description: Target value agreed with the KPI owner.
+  - name: amber_threshold
+    description: Value beyond which an off-target KPI turns from At risk to Off target.
+  - name: kpi_value
+    description: KPI value for the month.
+  - name: status
+    description: On target, At risk, Off target, or Monitor for KPIs without a target.
     data_tests:
-      - dbt_utils_unique_combination: {arguments: {columns: ['month_start', 'kpi_id']}}
+    - accepted_values:
+        arguments:
+          values:
+          - On target
+          - At risk
+          - Off target
+          - Monitor
+  data_tests:
+  - dbt_utils_unique_combination:
+      arguments:
+        columns:
+        - month_start
+        - kpi_id

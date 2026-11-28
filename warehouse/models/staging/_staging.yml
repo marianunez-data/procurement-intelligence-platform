@@ -1,33 +1,274 @@
 version: 2
 models:
-  - name: stg_purchase_requisitions
-    description: Clean PR lines. Exact duplicates removed and free-text section names mapped to a section id.
-    columns:
-      - name: pr_line_key
-        description: Natural key, PR number and item.
-        data_tests: [unique, not_null]
-      - name: section_id
-        description: Section resolved through the section_aliases seed.
-        data_tests:
-          - not_null
-          - relationships: {arguments: {to: ref('stg_sections'), field: section_id}}
-      - name: reason_code
-        data_tests:
-          - accepted_values: {arguments: {values: ['CM', 'PM', 'RESTOCK', 'PROJECT']}}
-  - name: stg_purchase_orders
-    description: PO lines with data-quality flags (missing supplier, zero price).
-    columns:
-      - name: po_line_key
-        data_tests: [unique, not_null]
-  - name: stg_goods_receipts
-    description: Material documents with SAP dates parsed and keying errors in posting dates repaired.
-    columns:
-      - name: material_document
-        data_tests: [unique, not_null]
-      - name: movement_type
-        data_tests:
-          - accepted_values: {arguments: {values: ['101', '122']}}
-  - name: stg_suppliers
-    columns:
-      - name: supplier_id
-        data_tests: [unique, not_null]
+- name: stg_purchase_requisitions
+  description: 'Clean requisition lines: exact duplicates removed, dates typed and free-text section names mapped to a governed section id through
+    the section_aliases seed.'
+  columns:
+  - name: pr_number
+    description: Purchase requisition number.
+  - name: pr_item
+    description: Item number within the purchase requisition.
+  - name: pr_line_key
+    description: 'Requisition line key: PR number and item, for example 1000117081-10.'
+    data_tests:
+    - unique
+    - not_null
+  - name: pr_created_on
+    description: Date the requisition was created.
+  - name: pr_released_on
+    description: Date the requisition was released for purchasing.
+  - name: section_id
+    description: Maintenance section that raised the requirement (for example SEC04 Light Vehicles).
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('stg_sections')
+          field: section_id
+  - name: section_raw_text
+    description: Section name exactly as typed in SAP, before mapping through the section_aliases seed.
+  - name: material_id
+    description: Material (spare part) number.
+  - name: short_text
+    description: Material short text as it appears on the requisition.
+  - name: quantity
+    description: Ordered or requested quantity.
+  - name: uom
+    description: Unit of measure.
+  - name: estimated_price_usd
+    description: Unit price estimated by the requester, in USD.
+  - name: estimated_value_usd
+    description: Estimated line value (quantity times estimated price), in USD.
+  - name: reason_code
+    description: 'Why the part was requested: CM corrective maintenance, PM planned maintenance, RESTOCK (MRP run) or PROJECT.'
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - CM
+          - PM
+          - RESTOCK
+          - PROJECT
+  - name: work_order_id
+    description: Maintenance work order that created the requirement.
+  - name: equipment_id
+    description: Equipment unit the part is for.
+  - name: is_critical
+    description: True when the part is critical for equipment availability.
+  - name: sap_processing_status
+    description: 'Processing status as recorded in SAP. Kept for traceability only: the audit showed it is unreliable, so lifecycle_status is
+      used instead.'
+  - name: cancelled_on
+    description: Date the requisition line was cancelled.
+  - name: dq_unmapped_section
+    description: 'Data quality: the section text could not be mapped to a governed section.'
+- name: stg_rfqs
+  description: Requests for quotation, typed. One row per requisition line and invited supplier.
+  columns:
+  - name: rfq_number
+    description: Request-for-quotation number.
+  - name: pr_line_key
+    description: 'Requisition line key: PR number and item, for example 1000117081-10.'
+  - name: purchasing_group_id
+    description: Buying team responsible for the line.
+  - name: supplier_invited_id
+    description: Supplier invited to quote.
+  - name: rfq_created_on
+    description: Date the first request for quotation was issued.
+- name: stg_purchase_orders
+  description: Purchase-order lines, typed, with data-quality flags for a missing supplier and a zero price.
+  columns:
+  - name: po_number
+    description: Purchase order number.
+  - name: po_item
+    description: Item number within the purchase order.
+  - name: po_line_key
+    description: 'Purchase-order line key: PO number and item.'
+    data_tests:
+    - unique
+    - not_null
+  - name: pr_line_key
+    description: 'Requisition line key: PR number and item, for example 1000117081-10.'
+  - name: supplier_id
+    description: Supplier number.
+  - name: purchasing_group_id
+    description: Buying team responsible for the line.
+  - name: po_created_on_raw
+    description: PO creation date exactly as exported, before repair.
+  - name: material_id
+    description: Material (spare part) number.
+  - name: quantity
+    description: Ordered or requested quantity.
+  - name: net_price_usd
+    description: Unit price agreed on the purchase order, in USD.
+  - name: net_value_usd
+    description: Purchase-order line value, in USD.
+  - name: promised_date
+    description: 'Delivery date promised by the supplier: PO approval plus the quoted lead time.'
+  - name: quoted_lead_time_days
+    description: Lead time quoted by the supplier, in days.
+  - name: po_status
+    description: PO status as exported from SAP.
+  - name: dq_missing_supplier
+    description: 'Data quality: the PO has no supplier; the line is kept and reported with origin Unknown.'
+  - name: dq_zero_price
+    description: 'Data quality: SAP shows a zero price; the requisition estimate is used instead.'
+- name: stg_po_approvals
+  description: Approval decisions per PO and approval cycle, typed.
+  columns:
+  - name: po_number
+    description: Purchase order number.
+  - name: approval_level
+    description: 'Approval authority required by the PO value: HOD (head of department) or MD (managing director).'
+  - name: approval_cycle
+    description: Approval round; a rejected PO is resubmitted as cycle 2.
+  - name: submitted_on
+    description: Date the PO was submitted in this approval cycle.
+  - name: decided_on
+    description: Date of the approval decision in this cycle.
+  - name: decision
+    description: 'Approval decision: APPROVED or REJECTED.'
+- name: stg_payments
+  description: Downpayments and final payments, typed.
+  columns:
+  - name: payment_id
+    description: Payment document number.
+  - name: po_number
+    description: Purchase order number.
+  - name: po_item
+    description: Item number within the purchase order.
+  - name: payment_type
+    description: DOWNPAYMENT (paid before the supplier starts) or FINAL (paid after goods receipt, according to payment terms).
+  - name: amount_usd
+    description: Payment amount, in USD.
+  - name: paid_on
+    description: Payment date.
+- name: stg_goods_receipts
+  description: Material documents with SAP dates (dd.mm.yyyy) parsed and keying errors in posting dates repaired and flagged.
+  columns:
+  - name: material_document
+    description: SAP material document number of the goods movement.
+    data_tests:
+    - unique
+    - not_null
+  - name: po_number
+    description: Purchase order number.
+  - name: po_item
+    description: Item number within the purchase order.
+  - name: po_line_key
+    description: 'Purchase-order line key: PO number and item.'
+  - name: movement_type
+    description: 'SAP movement type: 101 goods receipt, 122 return to supplier.'
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - '101'
+          - '122'
+  - name: posting_date
+    description: SAP posting date of the goods movement (keying errors repaired).
+  - name: delivery_date
+    description: Physical delivery date of the goods movement.
+  - name: quantity
+    description: Ordered or requested quantity.
+  - name: dq_future_posting_date
+    description: 'Data quality: the posting date was a keying error in the future; the physical delivery date is used.'
+- name: stg_work_orders
+  description: Maintenance work orders, typed.
+  columns:
+  - name: work_order_id
+    description: Maintenance work order that created the requirement.
+  - name: equipment_id
+    description: Equipment unit the part is for.
+  - name: wo_type
+    description: 'Work-order type: CM corrective or PM planned maintenance.'
+  - name: created_on
+    description: Date the work order was created.
+  - name: planned_date
+    description: Planned execution date of the work order.
+  - name: closed_on
+    description: 'Date the line left the backlog: goods receipt or cancellation.'
+- name: stg_suppliers
+  description: 'Supplier master: origin, country, quoted lead time, downpayment and payment terms.'
+  columns:
+  - name: supplier_id
+    description: Supplier number.
+    data_tests:
+    - unique
+    - not_null
+  - name: supplier_name
+    description: Supplier name.
+  - name: supplier_origin
+    description: Local or Foreign supplier; Not Sourced when the line has no purchase order yet, Unknown when the PO has no supplier.
+  - name: country
+    description: Supplier country (Domestic for local suppliers).
+  - name: quoted_lead_time_days
+    description: Lead time quoted by the supplier, in days.
+  - name: downpayment_required
+    description: True when the supplier requires a downpayment before starting production.
+  - name: downpayment_pct
+    description: Share of the PO value paid as downpayment.
+  - name: payment_terms_days
+    description: Days after goods receipt until the final payment is due.
+- name: stg_materials
+  description: 'Material master: category, owning section, standard price and preferred supplier.'
+  columns:
+  - name: material_id
+    description: Material (spare part) number.
+  - name: short_text
+    description: Material short text as it appears on the requisition.
+  - name: category
+    description: Material category, for example Bearings and Seals or Hydraulics.
+  - name: section_id
+    description: Maintenance section that raised the requirement (for example SEC04 Light Vehicles).
+  - name: standard_price_usd
+    description: Standard price in the material master, in USD.
+  - name: uom
+    description: Unit of measure.
+  - name: preferred_supplier_id
+    description: Preferred supplier for the material in the material master.
+- name: stg_equipment
+  description: Equipment master with section and criticality.
+  columns:
+  - name: equipment_id
+    description: Equipment unit the part is for.
+  - name: section_id
+    description: Maintenance section that raised the requirement (for example SEC04 Light Vehicles).
+  - name: criticality
+    description: 'Equipment criticality class: A (critical), B or C.'
+  - name: description
+    description: Description of the equipment unit.
+- name: stg_sections
+  description: The 12 governed maintenance sections and their business units.
+  columns:
+  - name: section_id
+    description: Maintenance section that raised the requirement (for example SEC04 Light Vehicles).
+  - name: section_name
+    description: Section name, for example Tugboats or Light Vehicles.
+  - name: business_unit
+    description: 'Business unit that owns the section: Port Operations, Fleet and Workshop, Power Generation or Marine Services.'
+- name: stg_purchasing_groups
+  description: Buying teams and their scope.
+  columns:
+  - name: purchasing_group_id
+    description: Buying team responsible for the line.
+  - name: purchasing_group_name
+    description: Name of the buying team.
+  - name: scope
+    description: Categories or sections the buying team covers.
+- name: stg_fx_rates
+  description: Daily exchange rate, local currency units per USD.
+  columns:
+  - name: rate_date
+    description: Date of the exchange rate.
+  - name: lcu_per_usd
+    description: 'Exchange rate: local currency units per USD.'
+- name: stg_operations_weekly
+  description: Weekly fleet utilisation per business unit.
+  columns:
+  - name: week_start
+    description: Monday of the week.
+  - name: business_unit
+    description: 'Business unit that owns the section: Port Operations, Fleet and Workshop, Power Generation or Marine Services.'
+  - name: fleet_utilisation
+    description: Average fleet utilisation of the business unit in the week (0 to 1).

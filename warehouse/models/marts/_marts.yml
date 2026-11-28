@@ -1,45 +1,530 @@
 version: 2
 models:
-  - name: fct_requisition_line
-    description: Main fact table of the star schema. Grain is one requisition line.
-    columns:
-      - name: pr_line_key
-        data_tests: [unique, not_null]
-      - name: section_id
-        data_tests:
-          - relationships: {arguments: {to: ref('dim_section'), field: section_id}}
-      - name: line_value_usd
-        data_tests: [not_null]
-  - name: fct_backlog_weekly
-    description: Weekly backlog flows and stock by section and supplier origin (grain week, section, origin).
+- name: fct_requisition_line
+  description: Main fact table of the star schema. One row per requisition line with every stage date, stage durations, derived status, values,
+    OTIF and data-quality flags. Most dashboard pages, KPIs and the lead-time models start here.
+  columns:
+  - name: pr_line_key
+    description: 'Requisition line key: PR number and item, for example 1000117081-10.'
     data_tests:
-      - dbt_utils_unique_combination: {arguments: {columns: ['week_start', 'section_id', 'supplier_origin']}}
-  - name: fct_weekly_section
-    description: Forecasting base table. Targets and leading indicators per section and week.
+    - unique
+    - not_null
+  - name: pr_number
+    description: Purchase requisition number.
+  - name: pr_item
+    description: Item number within the purchase requisition.
+  - name: section_id
+    description: Maintenance section that raised the requirement (for example SEC04 Light Vehicles).
     data_tests:
-      - dbt_utils_unique_combination: {arguments: {columns: ['week_start', 'section_id']}}
-  - name: ml_features_weekly
-    description: Leakage-safe feature store for the direct multi-horizon ML forecasters.
-  - name: fct_payment
-    description: Cash out (downpayments and final payments).
-    columns:
-      - name: payment_id
-        data_tests: [unique, not_null]
-  - name: fct_work_order
-    description: Work orders with their parts situation and downtime waiting for parts.
-    columns:
-      - name: work_order_id
-        data_tests: [unique, not_null]
-  - name: dim_supplier
-    description: Supplier master enriched with delivery performance.
-    columns:
-      - name: supplier_id
-        data_tests: [unique, not_null]
-  - name: dim_section
-    columns:
-      - name: section_id
-        data_tests: [unique, not_null]
-  - name: dim_date
-    columns:
-      - name: date_day
-        data_tests: [unique, not_null]
+    - relationships:
+        arguments:
+          to: ref('dim_section')
+          field: section_id
+  - name: material_id
+    description: Material (spare part) number.
+  - name: category
+    description: Material category, for example Bearings and Seals or Hydraulics.
+  - name: short_text
+    description: Material short text as it appears on the requisition.
+  - name: reason_code
+    description: 'Why the part was requested: CM corrective maintenance, PM planned maintenance, RESTOCK (MRP run) or PROJECT.'
+  - name: is_critical
+    description: True when the part is critical for equipment availability.
+  - name: work_order_id
+    description: Maintenance work order that created the requirement.
+  - name: equipment_id
+    description: Equipment unit the part is for.
+  - name: purchasing_group_id
+    description: Buying team responsible for the line.
+  - name: po_number
+    description: Purchase order number.
+  - name: po_item
+    description: Item number within the purchase order.
+  - name: po_line_key
+    description: 'Purchase-order line key: PO number and item.'
+  - name: supplier_id
+    description: Supplier number.
+  - name: supplier_origin
+    description: Local or Foreign supplier; Not Sourced when the line has no purchase order yet, Unknown when the PO has no supplier.
+  - name: quantity
+    description: Ordered or requested quantity.
+  - name: estimated_price_usd
+    description: Unit price estimated by the requester, in USD.
+  - name: estimated_value_usd
+    description: Estimated line value (quantity times estimated price), in USD.
+  - name: po_value_usd
+    description: Purchase-order line value, in USD (repaired with the estimate when SAP shows a zero price).
+  - name: pr_created_on
+    description: Date the requisition was created.
+  - name: pr_released_on
+    description: Date the requisition was released for purchasing.
+  - name: rfq_created_on
+    description: Date the first request for quotation was issued.
+  - name: po_created_on
+    description: Date the purchase order was created (repaired when SAP shows a date before the requisition).
+  - name: approval_level
+    description: 'Approval authority required by the PO value: HOD (head of department) or MD (managing director).'
+  - name: approval_submitted_on
+    description: Date the PO was submitted for approval.
+  - name: first_decision_on
+    description: Date of the first approval decision.
+  - name: first_decision
+    description: Decision taken in the first approval cycle.
+  - name: was_rejected
+    description: True when the PO was rejected at least once before approval.
+  - name: approval_cycles
+    description: Number of approval rounds the PO needed.
+  - name: po_approved_on
+    description: Date the PO received its final approval.
+  - name: dp_required
+    description: True when this PO needs a downpayment.
+  - name: dp_paid_on
+    description: Date the downpayment was paid.
+  - name: promised_date
+    description: 'Delivery date promised by the supplier: PO approval plus the quoted lead time.'
+  - name: quoted_lead_time_days
+    description: Lead time quoted by the supplier, in days.
+  - name: first_delivery_on
+    description: Date of the first physical delivery.
+  - name: delivered_on
+    description: Date the full quantity was physically delivered.
+  - name: gr_posted_on
+    description: Date the goods receipt was posted in SAP; closes the line.
+  - name: net_received_qty
+    description: Quantity received net of returns to supplier.
+  - name: n_receipts
+    description: Number of goods receipts for the line (more than one means a split delivery).
+  - name: had_inspection_return
+    description: True when part of the delivery was returned after inspection.
+  - name: final_paid_on
+    description: Date the final payment was made.
+  - name: cancelled_on
+    description: Date the requisition line was cancelled.
+  - name: sap_processing_status
+    description: 'Processing status as recorded in SAP. Kept for traceability only: the audit showed it is unreliable, so lifecycle_status is
+      used instead.'
+  - name: dq_unmapped_section
+    description: 'Data quality: the section text could not be mapped to a governed section.'
+  - name: dq_missing_supplier
+    description: 'Data quality: the PO has no supplier; the line is kept and reported with origin Unknown.'
+  - name: dq_zero_price
+    description: 'Data quality: SAP shows a zero price; the requisition estimate is used instead.'
+  - name: dq_po_date_corrected
+    description: 'Data quality: the PO date was before the requisition date and was replaced by the approval submission date.'
+  - name: dq_over_delivery
+    description: 'Data quality: more was received than ordered; the line counts as fully received and is flagged.'
+  - name: dq_future_posting_date
+    description: 'Data quality: the posting date was a keying error in the future; the physical delivery date is used.'
+  - name: lifecycle_status
+    description: 'Status derived from the documents: Not Edited, RFQ Created, Awaiting Approval, Awaiting Downpayment, Awaiting Delivery, Received
+      or Cancelled.'
+  - name: is_open
+    description: True while the line is neither received nor cancelled.
+  - name: closed_on
+    description: 'Date the line left the backlog: goods receipt or cancellation.'
+  - name: age_days
+    description: Days from requisition creation to closure, or to the extraction date (31 Dec 2025) for open lines.
+  - name: line_value_usd
+    description: 'Best available value of the line: PO value when a PO exists, otherwise the requisition estimate.'
+    data_tests:
+    - not_null
+  - name: release_days
+    description: Days from requisition creation to release.
+  - name: rfq_wait_days
+    description: Days from release to the first request for quotation.
+  - name: quotation_days
+    description: Days from the request for quotation to PO creation.
+  - name: approval_days
+    description: Days from approval submission to final approval.
+  - name: downpayment_days
+    description: Days from PO approval to downpayment.
+  - name: po_to_delivery_days
+    description: 'Supplier lead time: days from PO approval to physical delivery.'
+  - name: gr_posting_lag_days
+    description: Days from physical delivery to goods-receipt posting.
+  - name: pr_to_receipt_days
+    description: 'End-to-end cycle time: days from requisition creation to goods receipt.'
+  - name: is_on_time
+    description: True when delivered on or before the promised date (empty until delivered).
+  - name: is_otif
+    description: 'On time in full: delivered on time, in a single receipt and with no inspection return (empty until delivered).'
+  - name: dq_status_mismatch
+    description: 'Data quality: SAP says Not Edited although a purchase order exists.'
+  - name: section_name
+    description: Section name, for example Tugboats or Light Vehicles.
+  - name: business_unit
+    description: 'Business unit that owns the section: Port Operations, Fleet and Workshop, Power Generation or Marine Services.'
+  - name: pr_week_start
+    description: Monday of the week the requisition was created.
+  - name: receipt_week_start
+    description: Monday of the week the goods receipt was posted.
+- name: fct_backlog_weekly
+  description: 'Weekly stock and flow of the backlog by section and supplier origin: lines created, received, cancelled and open, with ageing.
+    A singular test checks that open(t) = open(t-1) + created - received - cancelled.'
+  columns:
+  - name: week_start
+    description: Monday of the week.
+  - name: section_id
+    description: Maintenance section that raised the requirement (for example SEC04 Light Vehicles).
+  - name: section_name
+    description: Section name, for example Tugboats or Light Vehicles.
+  - name: business_unit
+    description: 'Business unit that owns the section: Port Operations, Fleet and Workshop, Power Generation or Marine Services.'
+  - name: supplier_origin
+    description: Local or Foreign supplier; Not Sourced when the line has no purchase order yet, Unknown when the PO has no supplier.
+  - name: created_lines
+    description: Requisition lines created in the week.
+  - name: created_value_usd
+    description: Value of the lines created in the week, in USD.
+  - name: received_lines
+    description: Lines received in the week.
+  - name: cancelled_lines
+    description: Lines cancelled in the week.
+  - name: open_lines
+    description: Lines open at the end of the week (stock).
+  - name: open_value_usd
+    description: Value of the open lines at the end of the week, in USD.
+  - name: open_aged_90
+    description: Open lines older than 90 days at the end of the week.
+  - name: open_aged_150
+    description: Open lines older than 150 days at the end of the week.
+  data_tests:
+  - dbt_utils_unique_combination:
+      arguments:
+        columns:
+        - week_start
+        - section_id
+        - supplier_origin
+- name: fct_weekly_section
+  description: Forecasting base table. One row per section and week with requisition lines by reason, cash out, backlog and the leading indicators
+    (work orders, maintenance plan, fleet utilisation, exchange rate).
+  columns:
+  - name: week_start
+    description: Monday of the week.
+  - name: section_id
+    description: Maintenance section that raised the requirement (for example SEC04 Light Vehicles).
+  - name: section_name
+    description: Section name, for example Tugboats or Light Vehicles.
+  - name: business_unit
+    description: 'Business unit that owns the section: Port Operations, Fleet and Workshop, Power Generation or Marine Services.'
+  - name: pr_lines
+    description: Requisition lines created in the week (the main forecasting target).
+  - name: pr_value_usd
+    description: Value of the requisition lines created in the week, in USD.
+  - name: cm_lines
+    description: Lines created for corrective maintenance.
+  - name: pm_lines
+    description: Lines created for planned maintenance.
+  - name: restock_lines
+    description: Lines created by the MRP restock run.
+  - name: project_lines
+    description: Lines created for projects.
+  - name: critical_lines
+    description: Critical lines created in the week.
+  - name: cash_out_usd
+    description: Payments made in the week, in USD.
+  - name: open_lines
+    description: Lines open at the end of the week (stock).
+  - name: open_value_usd
+    description: Value of the open lines at the end of the week, in USD.
+  - name: received_lines
+    description: Lines received in the week.
+  - name: cm_work_orders
+    description: Corrective work orders opened in the week.
+  - name: pm_work_orders_planned
+    description: Planned-maintenance work orders scheduled in the week.
+  - name: pm_planned_next_3w
+    description: Planned-maintenance work orders scheduled for the next three weeks; known in advance from the maintenance plan.
+  - name: fleet_utilisation
+    description: Average fleet utilisation of the business unit in the week (0 to 1).
+  - name: fx_lcu_per_usd
+    description: Average exchange rate of the week, local currency units per USD.
+  data_tests:
+  - dbt_utils_unique_combination:
+      arguments:
+        columns:
+        - week_start
+        - section_id
+- name: ml_features_weekly
+  description: 'Leakage-safe feature store for the machine-learning forecasters: lags, rolling statistics and leading indicators known at the
+    end of each week, plus the 12 future targets. Notebook 06 checks empirically that no feature uses future data.'
+  columns:
+  - name: section_id
+    description: Maintenance section that raised the requirement (for example SEC04 Light Vehicles).
+  - name: business_unit
+    description: 'Business unit that owns the section: Port Operations, Fleet and Workshop, Power Generation or Marine Services.'
+  - name: origin_week
+    description: Week at which the features are known and from which the forecast is made.
+  - name: y_t
+    description: Requisition lines in the origin week.
+  - name: lag_1
+    description: Requisition lines 1 week before the origin week.
+  - name: lag_2
+    description: Requisition lines 2 weeks before the origin week.
+  - name: lag_3
+    description: Requisition lines 3 weeks before the origin week.
+  - name: lag_4
+    description: Requisition lines 4 weeks before the origin week.
+  - name: lag_8
+    description: Requisition lines 8 weeks before the origin week.
+  - name: lag_13
+    description: Requisition lines 13 weeks before the origin week.
+  - name: lag_26
+    description: Requisition lines 26 weeks before the origin week.
+  - name: lag_51
+    description: Requisition lines 51 weeks before the origin week.
+  - name: roll_mean_4
+    description: Average weekly lines over the last 4 weeks.
+  - name: roll_mean_13
+    description: Average weekly lines over the last 13 weeks.
+  - name: roll_mean_52
+    description: Average weekly lines over the last 52 weeks.
+  - name: roll_std_13
+    description: Standard deviation of weekly lines over the last 13 weeks.
+  - name: roll_max_13
+    description: Highest weekly lines in the last 13 weeks.
+  - name: cm_roll_mean_4
+    description: Average corrective-maintenance lines over the last 4 weeks.
+  - name: project_roll_mean_13
+    description: Average project lines over the last 13 weeks.
+  - name: cm_wo_roll_mean_4
+    description: Average corrective work orders over the last 4 weeks (recent breakdowns).
+  - name: pm_planned_next_3w
+    description: Planned-maintenance work orders scheduled for the next three weeks; known in advance from the maintenance plan.
+  - name: fleet_utilisation
+    description: Average fleet utilisation of the business unit in the week (0 to 1).
+  - name: fleet_utilisation_chg_4
+    description: Change in fleet utilisation over the last 4 weeks.
+  - name: fx_chg_13w
+    description: Relative change in the exchange rate over the last 13 weeks.
+  - name: y_lead_1
+    description: 'Target: requisition lines 1 week after the origin week (used for training only when that week is in the past).'
+  - name: y_lead_2
+    description: 'Target: requisition lines 2 weeks after the origin week (used for training only when that week is in the past).'
+  - name: y_lead_3
+    description: 'Target: requisition lines 3 weeks after the origin week (used for training only when that week is in the past).'
+  - name: y_lead_4
+    description: 'Target: requisition lines 4 weeks after the origin week (used for training only when that week is in the past).'
+  - name: y_lead_5
+    description: 'Target: requisition lines 5 weeks after the origin week (used for training only when that week is in the past).'
+  - name: y_lead_6
+    description: 'Target: requisition lines 6 weeks after the origin week (used for training only when that week is in the past).'
+  - name: y_lead_7
+    description: 'Target: requisition lines 7 weeks after the origin week (used for training only when that week is in the past).'
+  - name: y_lead_8
+    description: 'Target: requisition lines 8 weeks after the origin week (used for training only when that week is in the past).'
+  - name: y_lead_9
+    description: 'Target: requisition lines 9 weeks after the origin week (used for training only when that week is in the past).'
+  - name: y_lead_10
+    description: 'Target: requisition lines 10 weeks after the origin week (used for training only when that week is in the past).'
+  - name: y_lead_11
+    description: 'Target: requisition lines 11 weeks after the origin week (used for training only when that week is in the past).'
+  - name: y_lead_12
+    description: 'Target: requisition lines 12 weeks after the origin week (used for training only when that week is in the past).'
+  - name: week_index
+    description: Running week number within the section, used as a trend feature.
+- name: fct_payment
+  description: 'Cash out: one row per downpayment or final payment, attributed to the section and supplier origin of the PO.'
+  columns:
+  - name: payment_id
+    description: Payment document number.
+    data_tests:
+    - unique
+    - not_null
+  - name: po_number
+    description: Purchase order number.
+  - name: po_item
+    description: Item number within the purchase order.
+  - name: payment_type
+    description: DOWNPAYMENT (paid before the supplier starts) or FINAL (paid after goods receipt, according to payment terms).
+  - name: amount_usd
+    description: Payment amount, in USD.
+  - name: paid_on
+    description: Payment date.
+  - name: paid_week_start
+    description: Monday of the payment week.
+  - name: section_id
+    description: Maintenance section that raised the requirement (for example SEC04 Light Vehicles).
+  - name: business_unit
+    description: 'Business unit that owns the section: Port Operations, Fleet and Workshop, Power Generation or Marine Services.'
+  - name: supplier_origin
+    description: Local or Foreign supplier; Not Sourced when the line has no purchase order yet, Unknown when the PO has no supplier.
+- name: fct_status_event
+  description: The process event log enriched with section, business unit and supplier origin, for process mining in the dashboard and the SQL
+    lab.
+  columns:
+  - name: pr_line_key
+    description: 'Requisition line key: PR number and item, for example 1000117081-10.'
+  - name: event_name
+    description: Process step, from PR Created to Final Payment or Cancelled.
+  - name: event_order
+    description: Position of the step in the standard process (1 = PR Created).
+  - name: event_date
+    description: Date of the process event.
+  - name: section_id
+    description: Maintenance section that raised the requirement (for example SEC04 Light Vehicles).
+  - name: business_unit
+    description: 'Business unit that owns the section: Port Operations, Fleet and Workshop, Power Generation or Marine Services.'
+  - name: supplier_origin
+    description: Local or Foreign supplier; Not Sourced when the line has no purchase order yet, Unknown when the PO has no supplier.
+- name: fct_work_order
+  description: 'Maintenance work orders with their parts situation: open requisition lines, last part received and estimated downtime waiting
+    for parts.'
+  columns:
+  - name: work_order_id
+    description: Maintenance work order that created the requirement.
+    data_tests:
+    - unique
+    - not_null
+  - name: equipment_id
+    description: Equipment unit the part is for.
+  - name: wo_type
+    description: 'Work-order type: CM corrective or PM planned maintenance.'
+  - name: created_on
+    description: Date the work order was created.
+  - name: planned_date
+    description: Planned execution date of the work order.
+  - name: closed_on
+    description: 'Date the line left the backlog: goods receipt or cancellation.'
+  - name: criticality
+    description: 'Equipment criticality class: A (critical), B or C.'
+  - name: section_id
+    description: Maintenance section that raised the requirement (for example SEC04 Light Vehicles).
+  - name: business_unit
+    description: 'Business unit that owns the section: Port Operations, Fleet and Workshop, Power Generation or Marine Services.'
+  - name: pr_lines
+    description: Requisition lines created in the week (the main forecasting target).
+  - name: open_pr_lines
+    description: Requisition lines of the work order still open.
+  - name: last_part_received_on
+    description: Date the last part for the work order was received.
+  - name: is_open
+    description: True while the line is neither received nor cancelled.
+  - name: is_waiting_for_parts
+    description: True when the work order still has open requisition lines.
+  - name: downtime_hours_waiting_parts
+    description: Estimated equipment downtime caused by waiting for parts, in hours.
+- name: dim_supplier
+  description: 'Supplier dimension enriched with delivery performance: lead-time percentiles, OTIF rate, spend and spend rank.'
+  columns:
+  - name: supplier_id
+    description: Supplier number.
+    data_tests:
+    - unique
+    - not_null
+  - name: supplier_name
+    description: Supplier name.
+  - name: supplier_origin
+    description: Local or Foreign supplier; Not Sourced when the line has no purchase order yet, Unknown when the PO has no supplier.
+  - name: country
+    description: Supplier country (Domestic for local suppliers).
+  - name: quoted_lead_time_days
+    description: Lead time quoted by the supplier, in days.
+  - name: downpayment_required
+    description: True when the supplier requires a downpayment before starting production.
+  - name: downpayment_pct
+    description: Share of the PO value paid as downpayment.
+  - name: payment_terms_days
+    description: Days after goods receipt until the final payment is due.
+  - name: po_lines
+    description: Purchase-order lines placed with the supplier.
+  - name: delivered_lines
+    description: Purchase-order lines the supplier has delivered.
+  - name: lead_time_p50_days
+    description: Median days from PO approval to delivery.
+  - name: lead_time_p90_days
+    description: 90th percentile of days from PO approval to delivery.
+  - name: otif_rate
+    description: Share of delivered lines that were on time in full.
+  - name: total_po_value_usd
+    description: Total value of purchase orders placed with the supplier, in USD.
+  - name: last_po_on
+    description: Date of the supplier's most recent purchase order.
+  - name: spend_rank
+    description: Rank of the supplier by total PO value (1 = largest).
+- name: dim_section
+  description: 'Section dimension: the 12 maintenance sections and their business units.'
+  columns:
+  - name: section_id
+    description: Maintenance section that raised the requirement (for example SEC04 Light Vehicles).
+    data_tests:
+    - unique
+    - not_null
+  - name: section_name
+    description: Section name, for example Tugboats or Light Vehicles.
+  - name: business_unit
+    description: 'Business unit that owns the section: Port Operations, Fleet and Workshop, Power Generation or Marine Services.'
+- name: dim_material
+  description: 'Material dimension: the 1,500 spare parts with category, section and standard price.'
+  columns:
+  - name: material_id
+    description: Material (spare part) number.
+  - name: short_text
+    description: Material short text as it appears on the requisition.
+  - name: category
+    description: Material category, for example Bearings and Seals or Hydraulics.
+  - name: section_id
+    description: Maintenance section that raised the requirement (for example SEC04 Light Vehicles).
+  - name: standard_price_usd
+    description: Standard price in the material master, in USD.
+  - name: uom
+    description: Unit of measure.
+  - name: preferred_supplier_id
+    description: Preferred supplier for the material in the material master.
+- name: dim_equipment
+  description: Equipment dimension with section, business unit and criticality.
+  columns:
+  - name: equipment_id
+    description: Equipment unit the part is for.
+  - name: section_id
+    description: Maintenance section that raised the requirement (for example SEC04 Light Vehicles).
+  - name: criticality
+    description: 'Equipment criticality class: A (critical), B or C.'
+  - name: description
+    description: Description of the equipment unit.
+  - name: section_name
+    description: Section name, for example Tugboats or Light Vehicles.
+  - name: business_unit
+    description: 'Business unit that owns the section: Port Operations, Fleet and Workshop, Power Generation or Marine Services.'
+- name: dim_purchasing_group
+  description: 'Purchasing-group dimension: the buying teams and their scope.'
+  columns:
+  - name: purchasing_group_id
+    description: Buying team responsible for the line.
+  - name: purchasing_group_name
+    description: Name of the buying team.
+  - name: scope
+    description: Categories or sections the buying team covers.
+- name: dim_date
+  description: Calendar dimension from 2021 to 2026 with weeks, months, quarters and the business calendar flags (shutdown, rainy season, budget
+    push).
+  columns:
+  - name: date_day
+    description: Calendar date.
+    data_tests:
+    - unique
+    - not_null
+  - name: week_start
+    description: Monday of the week.
+  - name: month_start
+    description: First day of the month.
+  - name: quarter_start
+    description: First day of the quarter.
+  - name: year
+    description: Calendar year.
+  - name: quarter
+    description: Calendar quarter (1 to 4).
+  - name: month
+    description: Calendar month (1 to 12).
+  - name: iso_week
+    description: ISO week number.
+  - name: day_of_week
+    description: Day of the week (ISO, 1 = Monday).
+  - name: month_label
+    description: Month label for charts, for example Jan 2025.
+  - name: is_shutdown_period
+    description: True in the year-end shutdown weeks, when demand is low.
+  - name: is_rainy_season
+    description: True from August to October, when some sections see more breakdowns.
+  - name: is_budget_push
+    description: True in October and November, when the restock budget is spent.

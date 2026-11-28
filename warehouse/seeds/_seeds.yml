@@ -1,8 +1,36 @@
 version: 2
 seeds:
-  - name: kpi_catalog
-    description: Single source of truth for KPI definitions, targets, thresholds and owners.
-    config:
-      column_types: {target: double, amber_threshold: double}
-  - name: section_aliases
-    description: Maps messy manual section text to the governed section id.
+- name: kpi_catalog
+  description: Single source of truth for KPI definitions, targets, thresholds and owners.
+  config:
+    column_types:
+      target: double
+      amber_threshold: double
+  columns:
+  - name: kpi_id
+    description: KPI code, K01 to K22, as defined in the kpi_catalog seed.
+  - name: kpi_name
+    description: KPI name.
+  - name: area
+    description: 'KPI area: North Star, Backlog, Cycle time and suppliers, or Process, finance and operations.'
+  - name: unit
+    description: 'Unit of the KPI value: days, %, lines, USD or ratio.'
+  - name: direction
+    description: Whether a lower or a higher value is better.
+  - name: target
+    description: Target value agreed with the KPI owner.
+  - name: amber_threshold
+    description: Value beyond which an off-target KPI turns from At risk to Off target.
+  - name: owner
+    description: Role accountable for the KPI.
+  - name: definition
+    description: Plain-language definition of the KPI.
+  - name: formula
+    description: How the KPI is calculated.
+- name: section_aliases
+  description: Maps messy manual section text to the governed section id.
+  columns:
+  - name: raw_section_text
+    description: A spelling of a section name found in the raw extract.
+  - name: section_id
+    description: Maintenance section that raised the requirement (for example SEC04 Light Vehicles).
