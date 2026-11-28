@@ -195,6 +195,8 @@ def shock_shapes(fig: go.Figure, x0=None, x1=None, labels: bool = True) -> go.Fi
             if labels:
                 fig.add_annotation(x=a, y=1.0, yref="paper", text=s.name, showarrow=False, xanchor="left", yanchor="bottom",
                                    font=dict(size=10, color=BRAND["ink_2"]))
+    if labels:  # the event labels use the space above the plot, so the legend goes below it
+        fig.update_layout(legend=dict(orientation="h", yanchor="top", y=-0.14, xanchor="left", x=0), margin=dict(b=40))
     return fig
 
 
@@ -208,7 +210,9 @@ def fan_chart(hist: pd.DataFrame, fc: pd.DataFrame, title: str, y_title: str, hi
     fig.add_trace(go.Scatter(x=pd.concat([fc.ds, fc.ds[::-1]]), y=pd.concat([fc["q0.9"], fc["q0.1"][::-1]]), fill="toself",
                              fillcolor="rgba(42,120,214,0.22)", line=dict(width=0), name="80% interval", hoverinfo="skip"))
     fig.add_trace(go.Scatter(x=fc.ds, y=fc.yhat, name="Forecast", line=dict(color=color, width=2.5)))
-    fig.update_layout(title=title, yaxis_title=y_title, height=380)
+    if title:
+        st.caption(title)
+    fig.update_layout(yaxis_title=y_title, height=380)
     return fig
 
 

@@ -23,10 +23,13 @@ section("Leaderboard")
 fig = go.Figure(go.Bar(y=board.model, x=board.MASE, orientation="h", marker_color=[BRAND["navy"] if i == 0 else "#86b6ef" for i in range(len(board))],
                        text=[f"{v:.3f}" for v in board.MASE], textposition="outside"))
 fig.add_vline(x=1, line_dash="dot", line_color=BRAND["muted"])
-fig.update_layout(height=max(320, 28 * len(board)), yaxis=dict(autorange="reversed"), xaxis_title="MASE (lower is better)", margin=dict(l=8, r=40))
+fig.update_layout(height=max(320, 28 * len(board)), yaxis=dict(autorange="reversed"), margin=dict(l=8, r=40), hovermode=False,
+                  xaxis=dict(title="MASE (lower is better)", range=[0, float(board.MASE.max()) * 1.12]))
+fig.add_annotation(x=1, y=1.0, yref="paper", text="Seasonal-naive level", showarrow=False, yanchor="bottom",
+                   font=dict(size=11, color=BRAND["ink_2"]))
 plot(fig)
 cols = ["model", "MASE", "WAPE", "Bias", "CRPS", "Coverage80", "Coverage95", "seconds"]
-st.dataframe(board[[c for c in cols if c in board]].rename(columns={"Coverage80": "80% coverage", "Coverage95": "95% coverage", "seconds": "Seconds"}),
+st.dataframe(board[[c for c in cols if c in board]].rename(columns={"model": "Model", "Coverage80": "80% coverage", "Coverage95": "95% coverage", "seconds": "Seconds"}),
              hide_index=True, width="stretch",
              column_config={"WAPE": st.column_config.NumberColumn(format="%.3f"), "Bias": st.column_config.NumberColumn(format="%.3f"),
                             "MASE": st.column_config.NumberColumn(format="%.3f"), "CRPS": st.column_config.NumberColumn(format="%.1f"),
@@ -36,7 +39,8 @@ st.dataframe(board[[c for c in cols if c in board]].rename(columns={"Coverage80"
 section("Forecast against actual, 2025")
 f = fc_all[fc_all.arena == arena]
 c1, c2, c3 = st.columns(3)
-models = c1.multiselect("Models", sorted(f.model.unique()), default=board.model.head(2).tolist())
+models = c1.multiselect("Models (up to 4)", sorted(f.model.unique()), default=board.model.head(2).tolist(), max_selections=4,
+                        help="Compare up to four models at a time so the chart stays readable.")
 series = sorted(f.unique_id.unique())
 names = {r.section_id: r.section_name for r in sections().itertuples()}
 uid = c2.selectbox("Series", series, format_func=lambda u: names.get(u, u)) if len(series) > 1 else series[0]
@@ -52,7 +56,9 @@ for i, m in enumerate(models):
                              fillcolor=f"rgba({int(SERIES[i][1:3], 16)},{int(SERIES[i][3:5], 16)},{int(SERIES[i][5:7], 16)},0.15)", showlegend=False, hoverinfo="skip"))
     fig.add_trace(go.Scatter(x=s.ds, y=s.yhat, name=m, line=dict(color=SERIES[i], width=2.5)))
 fig.add_vline(x=pd.Timestamp(origin), line_dash="dot", line_color=BRAND["muted"])
-fig.update_layout(height=420, title=f"{names.get(uid, uid)}: 12-week forecasts from {pd.Timestamp(origin).strftime('%d %b %Y')} with 80% intervals")
+fig.update_layout(height=420)
+st.caption(f"{names.get(uid, uid)}: 12-week forecasts from {pd.Timestamp(origin).strftime('%d %b %Y')} with 80% intervals. "
+           "The dotted line marks the forecast origin.")
 plot(fig)
 
 if arena == "inflow":
@@ -65,11 +71,13 @@ if arena == "inflow":
     ranked = sc.sort_values("Your score", ascending=False)
     fig = go.Figure(go.Bar(y=ranked.index, x=ranked["Your score"], orientation="h", marker_color=[BRAND["navy"] if i == 0 else "#86b6ef" for i in range(len(ranked))],
                            text=[f"{v:.0f}" for v in ranked["Your score"]], textposition="outside"))
-    fig.update_layout(height=520, yaxis=dict(autorange="reversed"), xaxis=dict(range=[0, 110], title="Weighted score (0 to 100)"))
+    fig.update_layout(height=520, yaxis=dict(autorange="reversed"), xaxis=dict(range=[0, 110], title="Weighted score (0 to 100)"), hovermode=False)
     plot(fig)
     st.caption(f"With these weights the recommended model is **{ranked.index[0]}**. Criteria scores (0 to 100) are in the table.")
-    st.dataframe(ranked[["Accuracy", "Uncertainty", "Robustness", "Explainability", "Cost", "Maintainability", "Your score"]].round(0),
-                 width="stretch")
+    st.dataframe(ranked[["Accuracy", "Uncertainty", "Robustness", "Explainability", "Cost", "Maintainability", "Your score"]]
+                 .rename_axis("Model"), width="stretch",
+                 column_config={c: st.column_config.NumberColumn(format="%.0f") for c in
+                                ["Accuracy", "Uncertainty", "Robustness", "Explainability", "Cost", "Maintainability", "Your score"]})
 
 section("Model selection cards")
 cards = json.loads((APP_DATA_DIR / "selection_cards.json").read_text())

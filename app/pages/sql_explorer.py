@@ -55,8 +55,18 @@ if st.button("Run query", type="primary"):
         st.dataframe(df, width="stretch", hide_index=True)
         num = df.select_dtypes("number").columns.tolist()
         if len(df.columns) >= 2 and num and df.columns[0] not in num:
-            fig = go.Figure(go.Bar(x=df.iloc[:40, 0].astype(str), y=df[num[0]].head(40), marker_color=SERIES[0]))
-            fig.update_layout(height=320, title=f"{num[0]} by {df.columns[0]}")
+            first, value = df.columns[0], num[0]
+            nice = lambda c: c.replace("_", " ").capitalize()  # noqa: E731
+            if pd.api.types.is_datetime64_any_dtype(df[first]):  # time series: line chart
+                d = df.sort_values(first)
+                fig = go.Figure(go.Scatter(x=d[first], y=d[value], mode="lines", line=dict(color=SERIES[0], width=2)))
+                fig.update_layout(height=320, yaxis_title=nice(value))
+            else:  # categories: horizontal bars, so long names stay readable
+                d = df.head(20)
+                fig = go.Figure(go.Bar(y=d[first].astype(str), x=d[value], orientation="h", marker_color=SERIES[0]))
+                fig.update_layout(height=max(280, 24 * len(d) + 60), yaxis=dict(autorange="reversed"), xaxis_title=nice(value),
+                                  margin=dict(l=8))
+            section(f"{nice(value)} by {nice(first).lower()}" + (" (first 20 rows)" if len(df) > 20 and not pd.api.types.is_datetime64_any_dtype(df[first]) else ""))
             plot(fig)
         st.download_button("Download result (CSV)", df.to_csv(index=False).encode(), "query_result.csv", "text/csv")
     except GuardrailError as e:

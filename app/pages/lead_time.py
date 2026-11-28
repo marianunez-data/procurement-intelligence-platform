@@ -45,14 +45,28 @@ else:
     steps = [("Requisition created", hist.pr_created_on), ("Released", hist.pr_released_on), ("RFQ issued", hist.rfq_created_on),
              ("PO created", hist.po_created_on), ("PO approved", hist.po_approved_on), ("Downpayment paid", hist.dp_paid_on)]
     done = [(n, pd.Timestamp(d)) for n, d in steps if pd.notna(d)]
+    pred = [("Expected arrival (P50)", pd.Timestamp(row.eta_p50)), ("Conservative date (P90)", pd.Timestamp(row.eta_p90))]
+    # One row per milestone, so labels never overlap even when several steps happen in the same week.
+    names = [n for n, _ in done] + [n for n, _ in pred]
+    start = done[0][1] if done else pred[0][1]
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=[d for _, d in done], y=[1] * len(done), mode="markers+text", text=[n for n, _ in done], textposition="top center",
-                             marker=dict(size=12, color=BRAND["navy"]), name="Completed steps"))
-    fig.add_trace(go.Scatter(x=[pd.Timestamp(row.eta_p50), pd.Timestamp(row.eta_p90)], y=[1, 1], mode="markers+text",
-                             text=["Expected arrival (P50)", "Conservative (P90)"], textposition="bottom center",
-                             marker=dict(size=12, color=[ORIGIN_COLORS["Foreign"], ORIGIN_COLORS["Local"]], symbol="diamond"), name="Predicted"))
-    fig.add_vline(x=pd.Timestamp("2025-12-31"), line_dash="dot", line_color=BRAND["muted"], annotation_text="Today (extraction date)")
-    fig.update_layout(height=230, yaxis=dict(visible=False, range=[0.6, 1.5]), showlegend=False, title=f"Line {line}: journey and predicted arrival")
+    for n, d in done + pred:  # thin guide from the requisition date to each milestone
+        fig.add_shape(type="line", x0=start, x1=d, y0=n, y1=n, line=dict(color=BRAND["grid"], width=2), layer="below")
+    fig.add_trace(go.Scatter(x=[d for _, d in done], y=[n for n, _ in done], mode="markers+text", name="Completed step",
+                             text=[d.strftime("%d %b %Y") for _, d in done], textposition="middle right", textfont=dict(size=11),
+                             marker=dict(size=11, color=BRAND["navy"]), hovertemplate="%{y}: %{x|%d %b %Y}<extra></extra>"))
+    fig.add_trace(go.Scatter(x=[d for _, d in pred], y=[n for n, _ in pred], mode="markers+text", name="Prediction",
+                             text=[d.strftime("%d %b %Y") for _, d in pred], textposition="middle left", textfont=dict(size=11),
+                             marker=dict(size=13, symbol="diamond", color=[ORIGIN_COLORS["Foreign"], ORIGIN_COLORS["Local"]]),
+                             hovertemplate="%{y}: %{x|%d %b %Y}<extra></extra>"))
+    fig.add_vline(x=pd.Timestamp("2025-12-31"), line_dash="dot", line_color=BRAND["muted"])
+    fig.add_annotation(x=pd.Timestamp("2025-12-31"), y=1.0, yref="paper", text="Today (extraction date)", showarrow=False,
+                       font=dict(size=11, color=BRAND["ink_2"]), xanchor="center", yanchor="bottom")
+    pad = pd.Timedelta(days=30)
+    fig.update_layout(height=80 + 36 * len(names), showlegend=False, margin=dict(l=10, r=20, t=30, b=30),
+                      yaxis=dict(categoryorder="array", categoryarray=names[::-1], title=None, showgrid=False),
+                      xaxis=dict(range=[start - pad, max(d for _, d in pred) + pad], title=None))
+    section(f"Line {line}: journey and predicted arrival")
     plot(fig)
     st.caption(f"{row.short_text} for {row.section_name}, supplier {row.supplier_name} ({row.supplier_origin}). Status: {row.lifecycle_status}. "
                f"Probability of exceeding 150 days since the requisition: {row.risk_over_150_days:.0%}. Method: {row.eta_method}.")

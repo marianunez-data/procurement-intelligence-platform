@@ -60,7 +60,7 @@ def plotly_template():
         margin=dict(l=8, r=8, t=48, b=8),
         xaxis=dict(showgrid=False, linecolor=BRAND["grid"], ticks="outside", tickcolor=BRAND["grid"], tickfont=dict(color=BRAND["ink_2"], size=12)),
         yaxis=dict(gridcolor=BRAND["grid"], zeroline=False, tickfont=dict(color=BRAND["ink_2"], size=12)),
-        legend=dict(orientation="h", yanchor="top", y=-0.12, x=0, font=dict(size=12, color=BRAND["ink_2"])),
+        legend=dict(orientation="h", yanchor="bottom", y=1.0, xanchor="right", x=1, font=dict(size=12, color=BRAND["ink_2"])),
         hoverlabel=dict(bgcolor="white", bordercolor=BRAND["grid"], font=dict(family=FONT, size=12, color=BRAND["ink"])),
         hovermode="x unified",
         title=dict(font=dict(size=15, color=BRAND["ink"]), x=0, xanchor="left"),
