@@ -56,7 +56,7 @@ flowchart LR
 | [`mcp_server/`](mcp_server) | The agent's tools exposed through the Model Context Protocol |
 | [`evals/`](evals) | Evaluation suite for the agent (tool choice, grounding, guardrails) |
 | [`docs/`](docs) | Architecture, deployment guide, model card, case study, the policy documents the agent searches |
-| [`tests/`](tests) | 45 tests: metrics, guardrails, generator, warehouse identities, leakage, KPI contract, simulator, agent routing, every app page |
+| [`tests/`](tests) | 73 tests: metrics, guardrails, generator, warehouse identities, leakage, KPI contract, simulator, agent routing, every app page |
 
 ## The notebooks
 
