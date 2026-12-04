@@ -140,3 +140,7 @@ notebook 13 for the full list and the improvement roadmap.
 LinkedIn: [marianunez-data](https://www.linkedin.com/in/marianunez-data)  |  GitHub: [marianunez-data](https://github.com/marianunez-data)
 
 Licensed under the MIT License.
+
+---
+
+**Maria Camila Gonzalez Nuñez** · [GitHub](https://github.com/marianunez-data) · [LinkedIn](https://www.linkedin.com/in/marianunez-data) · [Portfolio](https://marianunez-data.github.io)
